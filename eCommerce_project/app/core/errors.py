@@ -1,0 +1,99 @@
+import logging
+from http import HTTPStatus
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+# starlette package is a lightweight ASGI framework/toolkit, which is ideal for building high performance asyncio services. FastAPI is actually built on top of Starlette.
+
+logger = logging.getLogger(__name__)
+
+
+class AppError(Exception):
+    """
+    Base class for application-specific errors.
+    """
+
+    status_code = 400
+    code = "BAD_REQUEST"
+
+    def __init__(self, message: str, details: object = None) -> None:
+
+        super().__init__(message)
+        self.message = message
+        self.details = details
+
+
+class NotFoundError(AppError):
+    """
+    Raised when a requested resource is not found.
+    """
+
+    status_code = HTTPStatus.NOT_FOUND  # defined by the HTTP standard, 404
+    code = "NOT_FOUND"
+
+
+def exception_response(
+    status_code: int, code: str, message: str, details: object = None
+) -> JSONResponse:
+    """
+    Helper function to create a JSON response for errors.
+    """
+    error = {"code": code, "message": message}
+
+    if details is not None:
+        error["details"] = jsonable_encoder(details)
+
+    return JSONResponse(status_code=status_code, content={"error": error})
+
+
+async def handle_app_exceptions(request: Request, exception: AppError) -> JSONResponse:
+    """
+    FastAPI exception handler for AppError.
+    """
+
+    return exception_response(
+        exception.status_code, exception.code, exception.message, exception.details
+    )
+
+
+async def handle_validation_exceptions(
+    request: Request, exception: RequestValidationError
+) -> JSONResponse:
+    """
+    FastAPI exception handler for request validation errors.
+    """
+
+    return exception_response(
+        422, "VALIDATION_ERROR", "Request validation failed", exception.errors()
+    )
+
+
+async def handle_http_exceptions(request: Request, exception: Exception) -> JSONResponse:
+    """
+    FastAPI exception handler for HTTP errors.
+    """
+
+    return exception_response(
+        exception.status_code, HTTPStatus(exception.status_code).name, str(exception.detail)
+    )
+
+
+async def handle_unexpected_exceptions(request: Request, exception: Exception) -> JSONResponse:
+    """
+    FastAPI exception handler for unexpected errors.
+    """
+
+    logger.error(f"Unexpected error on {request.method} and {request.url.path}")
+
+    return exception_response(500, "INTERNAL_SERVER_ERROR", "An unexpected error occurred")
+
+
+def register_exception_handlers(app: FastAPI):
+    app.add_exception_handler(AppError, handle_app_exceptions)
+    app.add_exception_handler(RequestValidationError, handle_validation_exceptions)
+    app.add_exception_handler(StarletteHTTPException, handle_http_exceptions)
+    app.add_exception_handler(Exception, handle_unexpected_exceptions)

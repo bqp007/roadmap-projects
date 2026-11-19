@@ -7,7 +7,8 @@
 node_modules/
 .venv/
 __pycache__/
-
+.ruff_cache/
+.pytest_cache/
 # Build and test output
 dist/
 build/
