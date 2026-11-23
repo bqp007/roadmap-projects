@@ -36,6 +36,33 @@ class NotFoundError(AppError):
     code = "NOT_FOUND"
 
 
+class UnauthorizedError(AppError):
+    """
+    Raised when the caller is not logged in, or their token is invalid/expired.
+    """
+
+    status_code = HTTPStatus.UNAUTHORIZED  # defined by the HTTP standard, 401
+    code = "UNAUTHORIZED"
+
+
+class ForbiddenError(AppError):
+    """
+    Raised when the caller is logged in, but does not have permission to access the resource.
+    """
+
+    status_code = HTTPStatus.FORBIDDEN  # defined by the HTTP standard, 403
+    code = "FORBIDDEN"
+
+
+class ConflictError(AppError):
+    """
+    Raised when a request could not be completed due to a conflict with the current state of the resource.
+    """
+
+    status_code = HTTPStatus.CONFLICT  # defined by the HTTP standard, 409
+    code = "CONFLICT"
+
+
 def exception_response(
     status_code: int, code: str, message: str, details: object = None
 ) -> JSONResponse:

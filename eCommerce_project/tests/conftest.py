@@ -1,13 +1,84 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
+from app import models  # noqa: F401 (registers every table on Base.metadata)
+from app.core.config import settings
+from app.core.db import Base, get_db
+from app.core.security import hash_password
 from app.main import app
+from app.models.user import Role, User
+
+if not settings.test_database_url:
+    raise RuntimeError("TEST_DATABASE_URL is not set. Add it to .env file.")
+if settings.test_database_url == settings.database_url:
+    raise RuntimeError("TEST_DATABASE_URL must point to a different database than DATABASE_URL.")
+
+test_engine = create_engine(settings.test_database_url)
+
+PASSWORD = "correct-password"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def create_test_tables():
+    """
+    Build every table once per test run, and drop them all afterwards.
+    """
+    Base.metadata.drop_all(test_engine)  # left-overs from a run that crashed
+    Base.metadata.create_all(test_engine)
+    yield
+    Base.metadata.drop_all(test_engine)
 
 
 @pytest.fixture
-def client() -> TestClient:
+def db_session():
     """
-    Fixture for creating a TestClient instance for testing FastAPI endpoints.
-    This allows tests to make HTTP requests to the FastAPI application.
+    A session whose changes are rolled back after each test, even its commits.
     """
-    return TestClient(app)
+    connection = test_engine.connect()
+    transaction = connection.begin()
+    session = Session(
+        bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+    yield session
+    session.close()
+    transaction.rollback()
+    connection.close()
+
+
+@pytest.fixture
+def client(db_session):
+    """
+    A test client whose requests use the test session instead of the real DB.
+    """
+    app.dependency_overrides[get_db] = lambda: db_session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def login_headers(client, email: str) -> dict:
+    response = client.post("/auth/login", json={"email": email, "password": PASSWORD})
+
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def customer_headers(client):
+    client.post("/auth/register", json={"email": "customer@example.com", "password": PASSWORD})
+
+    return login_headers(client, "customer@example.com")
+
+
+@pytest.fixture
+def admin(db_session):
+    user = User(email="admin@example.com", password_hash=hash_password(PASSWORD), role=Role.ADMIN)
+    db_session.add(user)
+    db_session.commit()
+
+    return user
+
+
+@pytest.fixture
+def admin_headers(client, admin):
+    return login_headers(client, admin.email)

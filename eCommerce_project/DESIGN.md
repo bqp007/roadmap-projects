@@ -219,6 +219,7 @@ Create it with a seed script or a CLI command, never through the public register
 
 | Method | Path | Notes |
 |---|---|---|
+| GET | `/admin/users` | List all users. Added in step 2 so the admin guard has a route to protect. |
 | POST | `/admin/products` | Create a product. |
 | PATCH | `/admin/products/:id` | Change name, description, price, stock, category or active flag. |
 | DELETE | `/admin/products/:id` | Soft delete: sets `is_active = false`. |
@@ -347,7 +348,7 @@ Finish each step and check it in Postman (or the auto-generated API docs) before
   *Done when:* the database is reachable with the `DATABASE_URL` from `.env`.
 - [x] **1. Skeleton.** Server, config loading, database connection, migrations tool, central error handler, `GET /health`.
   *Done when:* `GET /health` returns `200` and confirms the database connection.
-- [ ] **2. Users and auth.** `users` table, register, login, `authenticate`, `requireAdmin`, `GET /me`, admin seed.
+- [x] **2. Users and auth.** `users` table, register, login, `authenticate`, `requireAdmin`, `GET /me`, admin seed.
   *Done when:* register returns `201` (duplicate email `409`); login returns a token (bad credentials `401`); `/me` returns `200` with the token and `401` without; a customer token on an admin route returns `403`.
 - [ ] **3. Products.** `categories` and `products` tables, admin create/update/soft-delete, public list and detail, seed products.
   *Done when:* the admin can create, edit and deactivate products; deactivated products disappear from public endpoints.
@@ -415,3 +416,7 @@ Answer these before or while building; record the answers in the decisions log.
 | 2026-11-17 | SQLAlchemy 2 + Alembic rather than SQLModel. | Industry standard; atomic conditional updates, row locks and `CHECK` constraints are first-class. SQLModel is a thin layer on top of SQLAlchemy. |
 | 2026-11-17 | Uvicorn through the FastAPI CLI rather than Granian. | Default and best documented; server speed is not the bottleneck (the database and Stripe are). |
 | 2026-11-17 | Authorization checks the user's role in the database, not the token's `role` claim. | A demoted admin loses access immediately. |
+| 2026-11-23 | Login takes a JSON body; the API docs' Authorize button uses `HTTPBearer` (paste the token). | Matches the JSON API in section 5; no form-encoded OAuth2 login needed. |
+| 2026-11-23 | `role` is a string column with a `CHECK` constraint, not a PostgreSQL enum type. | Changing an enum type needs extra migration steps; a `CHECK` is one line. |
+| 2026-11-23 | Duplicate emails are caught by the `UNIQUE` constraint (`IntegrityError` → `409`), not by looking the email up first. | Race-safe: two simultaneous sign-ups with one email cannot both succeed. |
+| 2026-11-23 | Tests use a separate `ecommerce_test` database, and each test runs in a transaction that is rolled back. | Tests never touch development data and never see each other's rows. |

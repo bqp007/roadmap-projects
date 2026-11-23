@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
+    test_database_url: str | None = None  # only the test suite uses it
     jwt_secret: SecretStr  # cannot print it out, but can be used to sign and verify JWT tokens
     jwt_expire_minutes: int = 30
     stripe_secret_key: SecretStr
