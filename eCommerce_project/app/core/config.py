@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     """
-    All all configuration, read from environment veriables and the .env file.
+    All configuration, read from environment variables and the .env file.
     """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

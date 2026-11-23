@@ -72,7 +72,9 @@ async def handle_validation_exceptions(
     )
 
 
-async def handle_http_exceptions(request: Request, exception: Exception) -> JSONResponse:
+async def handle_http_exceptions(
+    request: Request, exception: StarletteHTTPException
+) -> JSONResponse:
     """
     FastAPI exception handler for HTTP errors.
     """
@@ -87,7 +89,7 @@ async def handle_unexpected_exceptions(request: Request, exception: Exception) -
     FastAPI exception handler for unexpected errors.
     """
 
-    logger.error(f"Unexpected error on {request.method} and {request.url.path}")
+    logger.exception(f"Unexpected error on {request.method} and {request.url.path}")
 
     return exception_response(500, "INTERNAL_SERVER_ERROR", "An unexpected error occurred")
 

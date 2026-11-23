@@ -345,7 +345,7 @@ Finish each step and check it in Postman (or the auto-generated API docs) before
 
 - [x] **0. Setup.** Choose the stack (section 11). Run PostgreSQL locally (for example in Docker). Create `.env`, `.env.example` and `.gitignore`.
   *Done when:* the database is reachable with the `DATABASE_URL` from `.env`.
-- [ ] **1. Skeleton.** Server, config loading, database connection, migrations tool, central error handler, `GET /health`.
+- [x] **1. Skeleton.** Server, config loading, database connection, migrations tool, central error handler, `GET /health`.
   *Done when:* `GET /health` returns `200` and confirms the database connection.
 - [ ] **2. Users and auth.** `users` table, register, login, `authenticate`, `requireAdmin`, `GET /me`, admin seed.
   *Done when:* register returns `201` (duplicate email `409`); login returns a token (bad credentials `401`); `/me` returns `200` with the token and `401` without; a customer token on an admin route returns `403`.

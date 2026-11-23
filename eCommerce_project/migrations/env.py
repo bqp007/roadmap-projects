@@ -12,7 +12,7 @@ from app.core.db import Base
 config = context.config
 
 # Use the URL from .env instead of the placeholder in alembic.ini.
-# "%" is used to indicate that the value should be taken from the environment variable.
+
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 

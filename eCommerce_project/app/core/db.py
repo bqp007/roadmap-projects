@@ -6,7 +6,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from app.core.config import settings
 
 # Predictable names for indexes and constraints -> Alembic can find them later
-# Pattern from the SQLAlchemy docs ("Configuring Constraint Naming Convention").add()
+# Pattern from the SQLAlchemy docs ("Configuring Constraint Naming Convention")
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -31,8 +31,8 @@ engine = create_engine(settings.database_url, pool_pre_ping=True)
 ## pool_pre_ping -> Checks if a connection is still alive before using it. If not, it will be replaced with a new one.
 
 # A factory: calling SessionLocal() gives you a new session.
-SessionLocal = sessionmaker(bind=engine, expire_on_commit=True)
-## expire_on_commit -> When True, all instances will be fully expired after each commit so that all attribute/object access subsequent to a completed transaction will load from the most recent database state.
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+## expire_on_commit -> False (no reload query after commit, no DetachedInstanceError)
 
 
 def get_db() -> Iterator[Session]:
