@@ -63,6 +63,15 @@ class ConflictError(AppError):
     code = "CONFLICT"
 
 
+class UnprocessableError(AppError):
+    """
+    Raised when a request is well-formed but refers to something invalid (e.g. an unknown category).
+    """
+
+    status_code = HTTPStatus.UNPROCESSABLE_CONTENT  # 422
+    code = "VALIDATION_ERROR"
+
+
 def exception_response(
     status_code: int, code: str, message: str, details: object = None
 ) -> JSONResponse:

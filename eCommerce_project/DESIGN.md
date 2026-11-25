@@ -220,6 +220,7 @@ Create it with a seed script or a CLI command, never through the public register
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/admin/users` | List all users. Added in step 2 so the admin guard has a route to protect. |
+| GET | `/admin/products` | List all products, including inactive ones (so they can be found and reactivated). Added in step 3. |
 | POST | `/admin/products` | Create a product. |
 | PATCH | `/admin/products/:id` | Change name, description, price, stock, category or active flag. |
 | DELETE | `/admin/products/:id` | Soft delete: sets `is_active = false`. |
@@ -350,9 +351,9 @@ Finish each step and check it in Postman (or the auto-generated API docs) before
   *Done when:* `GET /health` returns `200` and confirms the database connection.
 - [x] **2. Users and auth.** `users` table, register, login, `authenticate`, `requireAdmin`, `GET /me`, admin seed.
   *Done when:* register returns `201` (duplicate email `409`); login returns a token (bad credentials `401`); `/me` returns `200` with the token and `401` without; a customer token on an admin route returns `403`.
-- [ ] **3. Products.** `categories` and `products` tables, admin create/update/soft-delete, public list and detail, seed products.
+- [x] **3. Products.** `categories` and `products` tables, admin create/update/soft-delete, public list and detail, seed products.
   *Done when:* the admin can create, edit and deactivate products; deactivated products disappear from public endpoints.
-- [ ] **4. Search.** Text search, category and price filters, whitelisted sort, pagination.
+- [x] **4. Search.** Text search, category and price filters, whitelisted sort, pagination.
   *Done when:* each query parameter changes the results as expected, an unknown `sort` value is rejected, and `limit` is capped.
 - [ ] **5. Cart.** `carts` and `cart_items` tables and all cart endpoints.
   *Done when:* adding the same product twice increases its quantity, quantity `0` removes it, and the subtotal follows price changes.
@@ -420,3 +421,8 @@ Answer these before or while building; record the answers in the decisions log.
 | 2026-11-23 | `role` is a string column with a `CHECK` constraint, not a PostgreSQL enum type. | Changing an enum type needs extra migration steps; a `CHECK` is one line. |
 | 2026-11-23 | Duplicate emails are caught by the `UNIQUE` constraint (`IntegrityError` → `409`), not by looking the email up first. | Race-safe: two simultaneous sign-ups with one email cannot both succeed. |
 | 2026-11-23 | Tests use a separate `ecommerce_test` database, and each test runs in a transaction that is rolled back. | Tests never touch development data and never see each other's rows. |
+| 2026-11-23 | Validation caps every number that reaches an `INTEGER` column: ids ≤ 2,147,483,647, `price_cents` ≤ 100,000,000 ($1,000,000), `stock` ≤ 1,000,000. | A larger value crashes the query with "integer out of range" (a `500`); the cap turns it into a `422`. |
+| 2026-11-23 | `PATCH /admin/products/:id` changes only the fields sent. `null` clears a nullable field (`category_id`, `image_url`) and is a `422` for any other field. | Partial updates without accidentally wiping `NOT NULL` columns. |
+| 2026-11-23 | An inactive product returns the same `404` as a product that does not exist. An unknown `category_id` in a product body is a `422`. | Customers cannot tell hidden products from missing ones; a bad reference is a problem with the request body. |
+| 2026-11-23 | v1 sells in one currency: `currency` is always `usd` and the API cannot set it. Categories are created by the seed script only. | A cart total across currencies would be meaningless; no admin category screens needed yet. |
+| 2026-11-23 | In step 3, `GET /products` returns a plain list. Step 4 wraps it in `{ data, page, limit, total }`. | Keep step 3 small; pagination belongs with search. |

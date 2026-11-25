@@ -1,7 +1,7 @@
 from typing import Annotated
 
 import jwt
-from fastapi import Depends
+from fastapi import Depends, Path
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from app.core.db import get_db
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import decode_access_token
 from app.models.user import Role, User
+from app.schemas.common import MAX_DB_INT
 
 # Reads "Authorization: Bearer <token>".
 # auto_error=False: we raise our own 401.
@@ -16,6 +17,9 @@ from app.models.user import Role, User
 bearer_scheme = HTTPBearer(auto_error=False)
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+# An id in the URL, e.g. /products/{product_id}. Must fit a PostgreSQL INTEGER.
+PathId = Annotated[int, Path(ge=1, le=MAX_DB_INT)]
 
 
 def get_current_user(

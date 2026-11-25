@@ -8,6 +8,8 @@ from app.core.config import settings
 from app.core.db import Base, get_db
 from app.core.security import hash_password
 from app.main import app
+from app.models.category import Category
+from app.models.product import Product
 from app.models.user import Role, User
 
 if not settings.test_database_url:
@@ -82,3 +84,24 @@ def admin(db_session):
 @pytest.fixture
 def admin_headers(client, admin):
     return login_headers(client, admin.email)
+
+
+@pytest.fixture
+def category(db_session):
+    category = Category(name="Men", slug="men")
+    db_session.add(category)
+    db_session.commit()
+    return category
+
+
+@pytest.fixture
+def make_product(db_session):
+    """A factory: each call inserts one product. Pass only the fields the test cares about."""
+
+    def make(**fields):
+        product = Product(**{"name": "Test Product", "price_cents": 1000, "stock": 5, **fields})
+        db_session.add(product)
+        db_session.commit()
+        return product
+
+    return make
