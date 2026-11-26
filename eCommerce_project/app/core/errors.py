@@ -63,6 +63,15 @@ class ConflictError(AppError):
     code = "CONFLICT"
 
 
+class OutOfStockError(AppError):
+    """
+    Raised when a requested quantity is more than the stock available.
+    """
+
+    status_code = HTTPStatus.CONFLICT  # 409
+    code = "OUT_OF_STOCK"
+
+
 class UnprocessableError(AppError):
     """
     Raised when a request is well-formed but refers to something invalid (e.g. an unknown category).

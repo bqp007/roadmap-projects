@@ -355,7 +355,7 @@ Finish each step and check it in Postman (or the auto-generated API docs) before
   *Done when:* the admin can create, edit and deactivate products; deactivated products disappear from public endpoints.
 - [x] **4. Search.** Text search, category and price filters, whitelisted sort, pagination.
   *Done when:* each query parameter changes the results as expected, an unknown `sort` value is rejected, and `limit` is capped.
-- [ ] **5. Cart.** `carts` and `cart_items` tables and all cart endpoints.
+- [x] **5. Cart.** `carts` and `cart_items` tables and all cart endpoints.
   *Done when:* adding the same product twice increases its quantity, quantity `0` removes it, and the subtotal follows price changes.
 - [ ] **6. Orders without Stripe.** `orders` and `order_items` tables, `POST /checkout` reserving stock, and a temporary development-only route that marks an order paid.
   *Done when:* checkout creates an order with snapshot prices, stock goes down, an out-of-stock item returns `409` without changing anything, and two simultaneous checkouts for the last unit result in exactly one order.
@@ -426,3 +426,7 @@ Answer these before or while building; record the answers in the decisions log.
 | 2026-11-23 | An inactive product returns the same `404` as a product that does not exist. An unknown `category_id` in a product body is a `422`. | Customers cannot tell hidden products from missing ones; a bad reference is a problem with the request body. |
 | 2026-11-23 | v1 sells in one currency: `currency` is always `usd` and the API cannot set it. Categories are created by the seed script only. | A cart total across currencies would be meaningless; no admin category screens needed yet. |
 | 2026-11-23 | In step 3, `GET /products` returns a plain list. Step 4 wraps it in `{ data, page, limit, total }`. | Keep step 3 small; pagination belongs with search. |
+| 2026-11-25 | Cart: an unknown or inactive `product_id` in `POST /cart/items` is a `422`; a quantity above the stock (counting what is already in the cart) is a `409 OUT_OF_STOCK`; `PATCH`/`DELETE` of a product not in the cart is a `404`. | Same rules as product bodies. The cart's stock check is a courtesy; checkout is the binding check. |
+| 2026-11-25 | Every cart endpoint returns the whole cart (`200`). `GET /cart` never creates a cart row; the first add does, in one upsert. | One round trip for the frontend; reads never write; a double-click cannot create two carts or two lines. |
+| 2026-11-25 | Open question 1: the cart always shows the current price; the customer pays the price at checkout, copied into the order (step 6). | DESIGN rule 5: cart items store no price. |
+| 2026-11-25 | Open question 3: a deactivated product stays in the cart, flagged `unavailable` and counted in the subtotal; checkout refuses it (step 6). | The user sees why and can remove it. |
