@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     stripe_secret_key: SecretStr
     stripe_webhook_secret: SecretStr
     client_url: str = "http://localhost:8000"
+    # Step 6 only: POST /dev/orders/{id}/pay. Off unless .env turns it on.
+    enable_dev_routes: bool = False
 
 
 settings = Settings()

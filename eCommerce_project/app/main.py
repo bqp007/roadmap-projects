@@ -9,6 +9,8 @@ from app.api.routes import (
     health,
     products,
     users,
+    orders,
+    dev,
 )
 from app.core.errors import register_exception_handlers
 
@@ -24,3 +26,5 @@ app.include_router(categories.router)
 app.include_router(products.router)
 app.include_router(admin_products.router)
 app.include_router(cart.router)
+app.include_router(orders.router)
+app.include_router(dev.router)

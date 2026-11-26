@@ -72,6 +72,15 @@ class OutOfStockError(AppError):
     code = "OUT_OF_STOCK"
 
 
+class EmptyCartError(AppError):
+    """
+    Raised when the user checks out with nothing in the cart.
+    """
+
+    status_code = HTTPStatus.BAD_REQUEST  # 400
+    code = "EMPTY_CART"
+
+
 class UnprocessableError(AppError):
     """
     Raised when a request is well-formed but refers to something invalid (e.g. an unknown category).

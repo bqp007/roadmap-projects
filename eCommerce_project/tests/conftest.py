@@ -105,3 +105,16 @@ def make_product(db_session):
         return product
 
     return make
+
+
+@pytest.fixture
+def committing_engine():
+    """
+    The test database without the per-test rollback, for tests that need several
+    connections at once (two checkouts racing). Their commits are real,
+    so every table is emptied afterwards.
+    """
+    yield test_engine
+    with test_engine.begin() as connection:
+        for table in reversed(Base.metadata.sorted_tables):
+            connection.execute(table.delete())
