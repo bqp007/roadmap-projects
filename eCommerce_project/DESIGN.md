@@ -211,7 +211,7 @@ Create it with a seed script or a CLI command, never through the public register
 | PATCH | `/cart/items/:productId` | Body `{ quantity }`. Set the quantity; `0` removes the item. |
 | DELETE | `/cart/items/:productId` | Remove one product from the cart. |
 | DELETE | `/cart` | Empty the cart. |
-| POST | `/checkout` | Creates an order and a Stripe Checkout Session. Returns `{ checkout_url }`. |
+| POST | `/checkout` | Creates an order and a Stripe Checkout Session. Returns `{ order_id, checkout_url }`. |
 | GET | `/orders` | The current user's orders only. |
 | GET | `/orders/:id` | Return `404` if the order belongs to another user. |
 
