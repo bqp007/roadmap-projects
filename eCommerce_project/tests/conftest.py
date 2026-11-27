@@ -124,6 +124,19 @@ def committing_engine():
             connection.execute(table.delete())
 
 
+@pytest.fixture
+def committing_client(committing_engine):
+    """A client whose requests each get their own session and really commit, as in production."""
+
+    def production_like_db():
+        with Session(committing_engine, expire_on_commit=False) as db:
+            yield db
+
+    app.dependency_overrides[get_db] = production_like_db
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
 class FakeStripe:
     """
     Stands in for the Stripe API. Records the Checkout Sessions the app asks for,

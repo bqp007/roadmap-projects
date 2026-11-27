@@ -4,13 +4,10 @@ import json
 import time
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.db import get_db
-from app.main import app
 from app.models.cart import CartItem
 from app.models.order import Order
 from app.models.product import Product
@@ -168,19 +165,6 @@ def test_events_that_do_not_pay_an_order_change_nothing(
     db_session.refresh(order)
     assert order.status == "pending"
     assert cart_lines(client, customer_headers) == [(shirt.id, 2)]
-
-
-@pytest.fixture
-def committing_client(committing_engine):
-    """A client whose requests each get their own session and really commit, as in production."""
-
-    def production_like_db():
-        with Session(committing_engine, expire_on_commit=False) as db:
-            yield db
-
-    app.dependency_overrides[get_db] = production_like_db
-    yield TestClient(app)
-    app.dependency_overrides.clear()
 
 
 def test_a_payment_is_really_committed(committing_client, committing_engine):

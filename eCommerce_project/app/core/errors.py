@@ -81,6 +81,15 @@ class EmptyCartError(AppError):
     code = "EMPTY_CART"
 
 
+class InvalidStatusTransitionError(AppError):
+    """
+    Raised when an order cannot move to the requested status, such as shipped -> pending.
+    """
+
+    status_code = HTTPStatus.CONFLICT  # 409: the order's current status does not allow it
+    code = "INVALID_STATUS_TRANSITION"
+
+
 class InvalidWebhookError(AppError):
     """
     Raised when a webhook request is not signed by Stripe (missing, wrong, or old signature).

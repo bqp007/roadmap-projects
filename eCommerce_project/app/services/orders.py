@@ -1,11 +1,24 @@
-from sqlalchemy import delete, func, select, update
-from sqlalchemy.orm import Session
+from collections.abc import Sequence
 
-from app.core.errors import EmptyCartError, NotFoundError, OutOfStockError
+from sqlalchemy import Select, delete, func, select, update
+from sqlalchemy.orm import Session, selectinload
+
+from app.core.errors import (
+    EmptyCartError,
+    InvalidStatusTransitionError,
+    NotFoundError,
+    OutOfStockError,
+)
 from app.models.cart import Cart, CartItem
 from app.models.order import Order, OrderItem, OrderStatus
 from app.models.product import Product
+from app.schemas.common import PageQuery
+from app.schemas.order import AdminOrderSearch
 from app.services import payments
+
+# The only status changes an admin may make: new status -> the statuses it may come from.
+# Stripe's webhooks make the others (pending -> paid or cancelled); refunds are not built yet.
+ADMIN_TRANSITIONS = {OrderStatus.SHIPPED: {OrderStatus.PAID}}
 
 
 def checkout(db: Session, user_id: int) -> tuple[Order, str]:
@@ -36,6 +49,47 @@ def get_order(db: Session, user_id: int, order_id: int) -> Order:
     order = db.scalar(select(Order).where(Order.id == order_id, Order.user_id == user_id))
     if order is None:
         raise NotFoundError(f"Order {order_id} is not found.")
+
+    return order
+
+
+def list_user_orders(db: Session, user_id: int, paging: PageQuery) -> tuple[Sequence[Order], int]:
+    """One page of the user's orders, newest first, and how many they have on all pages."""
+    return _page_of_orders(db, select(Order).where(Order.user_id == user_id), paging)
+
+
+def list_all_orders(db: Session, search: AdminOrderSearch) -> tuple[Sequence[Order], int]:
+    """One page of every customer's orders, newest first, optionally of one status only."""
+    query = select(Order)
+    if search.status is not None:
+        query = query.where(Order.status == search.status)
+
+    return _page_of_orders(db, query, search)
+
+
+def change_order_status(db: Session, order_id: int, new_status: OrderStatus) -> Order:
+    """
+    Make an admin status change. ADMIN_TRANSITIONS lists the allowed ones.
+    Raises InvalidStatusTransitionError for any other change, such as shipped -> pending.
+    """
+    order = db.scalar(
+        select(Order)
+        .where(Order.id == order_id)
+        # Lock the row until the commit. Anyone else changing this order at the same moment
+        # (another admin, a future refund webhook) waits, then sees the new status.
+        .with_for_update()
+    )
+    if order is None:
+        raise NotFoundError(f"Order {order_id} is not found.")
+    if order.status not in ADMIN_TRANSITIONS.get(new_status, set()):
+        raise InvalidStatusTransitionError(
+            f"An order cannot go from {order.status} to {new_status}.",
+            details={"from": order.status, "to": new_status},
+        )
+
+    order.status = new_status
+    db.commit()
+    db.refresh(order)  # the database set updated_at
 
     return order
 
@@ -90,6 +144,24 @@ def cancel_order(db: Session, order_id: int) -> bool:
         )
 
     return True
+
+
+def _page_of_orders(db: Session, query: Select, paging: PageQuery) -> tuple[Sequence[Order], int]:
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    orders = db.scalars(
+        query
+        # Load the items of the whole page in one extra query. Without this, building the
+        # response loads each order's items with its own query: 22 queries instead of 3
+        # for a page of 20 orders (the "N+1 queries" problem).
+        .options(selectinload(Order.items))
+        # Order.id breaks ties between orders placed at the same instant, so no order
+        # appears on two pages or on none.
+        .order_by(Order.created_at.desc(), Order.id.desc())
+        .offset((paging.page - 1) * paging.limit)
+        .limit(paging.limit)
+    ).all()
+
+    return orders, total
 
 
 def _create_pending_order(db: Session, user_id: int) -> Order:

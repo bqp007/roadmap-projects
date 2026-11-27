@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from app.models.order import OrderStatus
+from app.schemas.common import PageQuery
 
 
 class OrderItemRead(BaseModel):
@@ -32,3 +33,24 @@ class CheckoutRead(BaseModel):
 
     order_id: int
     checkout_url: str  # Stripe's payment page: the FE sends the browser here
+
+
+class AdminOrderRead(OrderRead):
+    """An order as the admin sees it: also whose order it is and its Stripe payment page."""
+
+    user_id: int
+    stripe_session_id: str | None  # to find the payment in the Stripe dashboard
+
+
+class AdminOrderSearch(PageQuery):
+    """Query params of GET /admin/orders."""
+
+    status: OrderStatus | None = None
+
+
+class OrderStatusUpdate(BaseModel):
+    """Body of PATCH /admin/orders/{id}."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: OrderStatus
