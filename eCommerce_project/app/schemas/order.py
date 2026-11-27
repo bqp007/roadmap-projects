@@ -25,3 +25,10 @@ class OrderRead(BaseModel):
     updated_at: datetime
     paid_at: datetime | None
     items: list[OrderItemRead]
+
+
+class CheckoutRead(BaseModel):
+    """Response of POST /checkout."""
+
+    order_id: int
+    checkout_url: str  # Stripe's payment page: the FE sends the browser here

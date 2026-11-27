@@ -41,6 +41,9 @@ class Order(Base):
     # order.items is the list of this order's OrderItem rows.
     # Appending to it and adding the order to the session inserts the items too.
     items: Mapped[list[OrderItem]] = relationship(order_by="OrderItem.id")
+    # The Stripe Checkout Session (payment page) for this order. Saved right after Stripe
+    # creates it; empty only if Stripe failed. UNIQUE: one payment page never pays two orders.
+    stripe_session_id: Mapped[str | None] = mapped_column(String(255), unique=True)
 
 
 class OrderItem(Base):

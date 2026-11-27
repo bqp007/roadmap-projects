@@ -7,10 +7,10 @@ from app.api.routes import (
     cart,
     categories,
     health,
+    orders,
     products,
     users,
-    orders,
-    dev,
+    webhooks,
 )
 from app.core.errors import register_exception_handlers
 
@@ -27,4 +27,4 @@ app.include_router(products.router)
 app.include_router(admin_products.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
-app.include_router(dev.router)
+app.include_router(webhooks.router)

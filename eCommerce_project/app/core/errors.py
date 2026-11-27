@@ -81,6 +81,24 @@ class EmptyCartError(AppError):
     code = "EMPTY_CART"
 
 
+class InvalidWebhookError(AppError):
+    """
+    Raised when a webhook request is not signed by Stripe (missing, wrong, or old signature).
+    """
+
+    status_code = HTTPStatus.BAD_REQUEST  # 400
+    code = "INVALID_SIGNATURE"
+
+
+class PaymentProviderError(AppError):
+    """
+    Raised when Stripe cannot be reached or refuses a request.
+    """
+
+    status_code = HTTPStatus.BAD_GATEWAY  # 502: a server we depend on failed, not the client
+    code = "PAYMENT_PROVIDER_ERROR"
+
+
 class UnprocessableError(AppError):
     """
     Raised when a request is well-formed but refers to something invalid (e.g. an unknown category).

@@ -1,4 +1,7 @@
+from types import SimpleNamespace
+
 import pytest
+import stripe
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
@@ -11,6 +14,7 @@ from app.main import app
 from app.models.category import Category
 from app.models.product import Product
 from app.models.user import Role, User
+from app.services import payments
 
 if not settings.test_database_url:
     raise RuntimeError("TEST_DATABASE_URL is not set. Add it to .env file.")
@@ -118,3 +122,32 @@ def committing_engine():
     with test_engine.begin() as connection:
         for table in reversed(Base.metadata.sorted_tables):
             connection.execute(table.delete())
+
+
+class FakeStripe:
+    """
+    Stands in for the Stripe API. Records the Checkout Sessions the app asks for,
+    or fails like a Stripe outage when `down` is True.
+    """
+
+    def __init__(self):
+        self.sessions = []  # the params of every session the app created
+        self.down = False
+
+    def send_checkout_session(self, params):
+        if self.down:
+            raise stripe.APIConnectionError("Could not connect to Stripe (fake outage).")
+        self.sessions.append(params)
+        session_id = f"cs_test_{len(self.sessions)}"
+
+        return SimpleNamespace(id=session_id, url=f"https://checkout.stripe.com/c/pay/{session_id}")
+
+
+@pytest.fixture(autouse=True)
+def fake_stripe(monkeypatch):
+    """Every test gets the fake (autouse), so no test ever calls the real Stripe client."""
+    fake = FakeStripe()
+
+    monkeypatch.setattr(payments, "send_checkout_session", fake.send_checkout_session)
+
+    return fake

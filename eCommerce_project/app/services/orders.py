@@ -1,44 +1,34 @@
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError, EmptyCartError, NotFoundError, OutOfStockError
+from app.core.errors import EmptyCartError, NotFoundError, OutOfStockError
 from app.models.cart import Cart, CartItem
 from app.models.order import Order, OrderItem, OrderStatus
 from app.models.product import Product
+from app.services import payments
 
 
-def checkout(db: Session, user_id: int) -> Order:
+def checkout(db: Session, user_id: int) -> tuple[Order, str]:
     """
     Turn the user's cart into a pending order and reserve its stock, in one transaction.
     Either every item is reserved and the order is saved, or nothing changes.
     The cart stays as it is: paying empties it, so a cancelled payment keeps the cart.
     """
-    cart_items = db.execute(
-        select(CartItem.product_id, CartItem.quantity)
-        .join(Cart, CartItem.cart_id == Cart.id)
-        .where(Cart.user_id == user_id)
-        # Reserve in product id order. Two checkouts that share products then lock
-        # the rows in the same order, so neither can wait for the other forever (a deadlock).
-        .order_by(CartItem.product_id)
-    ).all()
-    if not cart_items:
-        raise EmptyCartError("Your cart is empty.")
+
+    order = _create_pending_order(db, user_id)
 
     try:
-        items = [_reserve(db, product_id, quantity) for product_id, quantity in cart_items]
-        order = Order(
-            user_id=user_id,
-            items=items,
-            total_cents=sum(item.unit_price_cents * item.quantity for item in items),
-        )
-        db.add(order)
-        db.commit()
+        session = payments.create_checkout_session(order)
+
     except Exception:
-        # Undo the reservations already made. Never leave half a checkout behind.
-        db.rollback()
+        cancel_order(db, order.id)
+        db.commit()
         raise
 
-    return order
+    order.stripe_session_id = session.id
+    db.commit()
+
+    return order, session.url
 
 
 def get_order(db: Session, user_id: int, order_id: int) -> Order:
@@ -69,18 +59,70 @@ def mark_order_paid(db: Session, order_id: int) -> bool:
 
     user_cart = select(Cart.id).where(Cart.user_id == user_id)
     db.execute(delete(CartItem).where(CartItem.cart_id.in_(user_cart)))
-    db.commit()
 
     return True
 
 
-def pay_order_for_development(db: Session, user_id: int, order_id: int) -> Order:
-    """Step 6 only: pretend the user paid. Step 7 replaces this with the Stripe webhook."""
-    order = get_order(db, user_id, order_id)
-    if not mark_order_paid(db, order.id):
-        raise ConflictError(f"Order {order_id} is not pending.")
+def cancel_order(db: Session, order_id: int) -> bool:
+    """
+    Move a pending order to cancelled and put its reserved stock back. Does not commit.
+    Returns False, without changing anything, if the order is not pending.
+    """
+    cancelled_id = db.scalar(
+        update(Order)
+        .where(Order.id == order_id, Order.status == OrderStatus.PENDING)
+        .values(status=OrderStatus.CANCELLED)
+        .returning(Order.id)
+    )
+    if cancelled_id is None:
+        return False
 
-    db.refresh(order)
+    items = db.execute(
+        select(OrderItem.product_id, OrderItem.quantity)
+        .where(OrderItem.order_id == order_id)
+        # the same lock order as checkout
+        .order_by(OrderItem.product_id)
+    ).all()
+
+    for product_id, quantity in items:
+        db.execute(
+            update(Product).where(Product.id == product_id).values(stock=Product.stock + quantity)
+        )
+
+    return True
+
+
+def _create_pending_order(db: Session, user_id: int) -> Order:
+    """
+    Save a pending order for the user's cart and reserve its stock, in one transaction.
+    Either every item is reserved and the order is saved, or nothing changes.
+    """
+
+    cart_items = db.execute(
+        select(CartItem.product_id, CartItem.quantity)
+        .join(Cart, CartItem.cart_id == Cart.id)
+        .where(Cart.user_id == user_id)
+        # Reserve in product id order. Two checkouts that share products then lock
+        # the rows in the same order, so neither can wait for the other forever (a deadlock).
+        .order_by(CartItem.product_id)
+    ).all()
+
+    if not cart_items:
+        raise EmptyCartError("Your cart is empty.")
+
+    try:
+        items = [_reserve(db, product_id, quantity) for product_id, quantity in cart_items]
+        order = Order(
+            user_id=user_id,
+            items=items,
+            total_cents=sum(item.unit_price_cents * item.quantity for item in items),
+        )
+        db.add(order)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
 
     return order
 

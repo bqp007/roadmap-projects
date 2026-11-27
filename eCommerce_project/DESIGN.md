@@ -357,7 +357,7 @@ Finish each step and check it in Postman (or the auto-generated API docs) before
   *Done when:* each query parameter changes the results as expected, an unknown `sort` value is rejected, and `limit` is capped.
 - [x] **5. Cart.** `carts` and `cart_items` tables and all cart endpoints.
   *Done when:* adding the same product twice increases its quantity, quantity `0` removes it, and the subtotal follows price changes.
-- [ ] **6. Orders without Stripe.** `orders` and `order_items` tables, `POST /checkout` reserving stock, and a temporary development-only route that marks an order paid.
+- [x] **6. Orders without Stripe.** `orders` and `order_items` tables, `POST /checkout` reserving stock, and a temporary development-only route that marks an order paid.
   *Done when:* checkout creates an order with snapshot prices, stock goes down, an out-of-stock item returns `409` without changing anything, and two simultaneous checkouts for the last unit result in exactly one order.
 - [ ] **7. Stripe.** Replace the temporary route: create the Checkout Session, handle `checkout.session.completed` and `checkout.session.expired`, store processed event IDs.
   *Done when:* paying with the test card marks the order `paid` and empties the cart; an expired session cancels the order and restores stock; replaying the same event changes nothing.
@@ -430,3 +430,8 @@ Answer these before or while building; record the answers in the decisions log.
 | 2026-11-25 | Every cart endpoint returns the whole cart (`200`). `GET /cart` never creates a cart row; the first add does, in one upsert. | One round trip for the frontend; reads never write; a double-click cannot create two carts or two lines. |
 | 2026-11-25 | Open question 1: the cart always shows the current price; the customer pays the price at checkout, copied into the order (step 6). | DESIGN rule 5: cart items store no price. |
 | 2026-11-25 | Open question 3: a deactivated product stays in the cart, flagged `unavailable` and counted in the subtotal; checkout refuses it (step 6). | The user sees why and can remove it. |
+| 2026-11-25 | Step 6: `POST /checkout` returns the new order (`201`); step 7 adds the Stripe `checkout_url`. An empty cart is a `400 EMPTY_CART`. An item that is short or inactive is a `409 OUT_OF_STOCK` naming its `product_id`, and the whole checkout is refused with nothing changed. | No partial orders: one transaction, all or nothing. |
+| 2026-11-25 | Stock is reserved with one `UPDATE … WHERE stock >= quantity AND is_active RETURNING name, price_cents` per item, in product id order. The order copies the name and price from that same row. | Race-safe without explicit locks; a fixed lock order prevents deadlocks; the copied price is the one at reservation. |
+| 2026-11-25 | Temporary `POST /dev/orders/:id/pay` (owner only) stands in for Stripe. Off unless `ENABLE_DEV_ROUTES=true`; when off it answers like a missing URL. It calls `mark_order_paid`, which the step 7 webhook reuses. | Test the paid path before Stripe exists; off by default so it cannot leak into production. |
+| 2026-11-25 | `orders.stripe_session_id` is added in step 7. `orders.user_id` has no `ON DELETE CASCADE`. | Each step adds only what it uses; orders are financial records. |
+| 2026-11-25 | Open question 3 (checkout part): checkout refuses a deactivated product with `409 OUT_OF_STOCK`. | Matches the cart's `unavailable` flag. |

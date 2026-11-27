@@ -1,8 +1,9 @@
+import time
+
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.config import settings
 from app.models.order import Order
 
 
@@ -22,15 +23,7 @@ def count_orders(db_session):
     return db_session.scalar(select(func.count()).select_from(Order))
 
 
-@pytest.fixture
-def dev_routes(
-    monkeypatch,
-):  # monkeypatch is a built-in pytest fixture. It changes an attribute for one test and puts the old value back afterwards.
-    """Turn on the development-only routes for one test."""
-    monkeypatch.setattr(settings, "enable_dev_routes", True)
-
-
-def test_checkout_creates_a_pending_order_and_reserves_stock(
+def test_checkout_creates_a_pending_order_and_returns_the_payment_page(
     client, customer_headers, make_product, db_session
 ):
     shirt = make_product(name="Shirt", price_cents=2000, stock=5)
@@ -41,20 +34,63 @@ def test_checkout_creates_a_pending_order_and_reserves_stock(
     response = client.post("/checkout", headers=customer_headers)
 
     assert response.status_code == 201
-    order = response.json()
-    assert order["status"] == "pending"
-    assert order["total_cents"] == 2 * 2000 + 3 * 500
-    assert order["paid_at"] is None
+    body = response.json()
+    assert body["checkout_url"] == "https://checkout.stripe.com/c/pay/cs_test_1"
+    order = db_session.get(Order, body["order_id"])
+    assert order.status == "pending"
+    assert order.stripe_session_id == "cs_test_1"
+    assert order.total_cents == 2 * 2000 + 3 * 500
+    assert order.paid_at is None
     assert [
-        (item["product_id"], item["product_name"], item["unit_price_cents"], item["quantity"])
-        for item in order["items"]
+        (item.product_id, item.product_name, item.unit_price_cents, item.quantity)
+        for item in order.items
     ] == [(shirt.id, "Shirt", 2000, 2), (mug.id, "Mug", 500, 3)]
     db_session.refresh(shirt)
     db_session.refresh(mug)
-
     assert (shirt.stock, mug.stock) == (3, 7)
-    # The cart is emptied by the payment, not by the checkout
+    # The cart is emptied by the paid webhook, not by the checkout.
     assert cart_lines(client, customer_headers) == [(shirt.id, 2), (mug.id, 3)]
+
+
+def test_stripe_gets_the_order_prices_the_order_id_and_an_expiry(
+    client, customer_headers, make_product, fake_stripe
+):
+    shirt = make_product(name="Shirt", price_cents=2000)
+    add(client, customer_headers, shirt.id, 2)
+
+    order_id = client.post("/checkout", headers=customer_headers).json()["order_id"]
+
+    [params] = fake_stripe.sessions
+    assert params["line_items"] == [
+        {
+            "price_data": {
+                "currency": "usd",
+                "unit_amount": 2000,
+                "product_data": {"name": "Shirt"},
+            },
+            "quantity": 2,
+        }
+    ]
+    assert params["metadata"] == {"order_id": str(order_id)}  # how the webhook finds the order
+    # An unpaid session expires about 30 minutes later, and its stock comes back.
+    assert 30 * 60 < params["expires_at"] - time.time() <= 31 * 60
+
+
+def test_when_stripe_fails_the_order_is_cancelled_and_its_stock_comes_back(
+    client, customer_headers, make_product, db_session, fake_stripe
+):
+    shirt = make_product(stock=5)
+    add(client, customer_headers, shirt.id, 2)
+    fake_stripe.down = True
+
+    response = client.post("/checkout", headers=customer_headers)
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "PAYMENT_PROVIDER_ERROR"
+    assert db_session.scalars(select(Order.status)).all() == ["cancelled"]
+    db_session.refresh(shirt)
+    assert shirt.stock == 5
+    assert cart_lines(client, customer_headers) == [(shirt.id, 2)]
 
 
 def test_checkout_with_an_empty_cart_is_a_400(client, customer_headers, db_session):
@@ -93,66 +129,6 @@ def test_an_item_that_cannot_be_bought_is_a_409_and_changes_nothing(
 
 def test_checkout_requires_login(client):
     assert client.post("/checkout").status_code == 401
-
-
-def test_paying_marks_the_order_paid_and_empties_the_cart(
-    client, customer_headers, make_product, db_session, dev_routes
-):
-    shirt = make_product(stock=5)
-    add(client, customer_headers, shirt.id, 2)
-    order_id = client.post("/checkout", headers=customer_headers).json()["id"]
-
-    response = client.post(f"/dev/orders/{order_id}/pay", headers=customer_headers)
-
-    assert response.status_code == 200
-    order = response.json()
-    assert order["status"] == "paid"
-    assert order["paid_at"] is not None
-    assert cart_lines(client, customer_headers) == []
-    db_session.refresh(shirt)
-    assert shirt.stock == 3  # still reserved: paying does not touch stock
-
-
-def test_paying_twice_is_a_409(client, customer_headers, make_product, dev_routes):
-    shirt = make_product()
-    add(client, customer_headers, shirt.id)
-    order_id = client.post("/checkout", headers=customer_headers).json()["id"]
-
-    first = client.post(f"/dev/orders/{order_id}/pay", headers=customer_headers)
-    second = client.post(f"/dev/orders/{order_id}/pay", headers=customer_headers)
-
-    assert first.status_code == 200
-    assert second.status_code == 409
-    assert second.json()["error"]["code"] == "CONFLICT"
-
-
-def test_nobody_can_pay_another_users_order(client, customer_headers, make_product, dev_routes):
-    shirt = make_product()
-    add(client, customer_headers, shirt.id)
-    order_id = client.post("/checkout", headers=customer_headers).json()["id"]
-    client.post("/auth/register", json={"email": "other@example.com", "password": "other-password"})
-    login = client.post(
-        "/auth/login", json={"email": "other@example.com", "password": "other-password"}
-    )
-    other = {"Authorization": f"Bearer {login.json()['access_token']}"}
-
-    response = client.post(f"/dev/orders/{order_id}/pay", headers=other)
-
-    assert response.status_code == 404
-
-
-def test_dev_routes_answer_like_a_missing_url_when_off(
-    client, customer_headers, make_product, monkeypatch
-):
-    monkeypatch.setattr(settings, "enable_dev_routes", False)  # whatever .env says
-    shirt = make_product()
-    add(client, customer_headers, shirt.id)
-    order_id = client.post("/checkout", headers=customer_headers).json()["id"]
-
-    response = client.post(f"/dev/orders/{order_id}/pay", headers=customer_headers)
-
-    assert response.status_code == 404
-    assert response.json() == client.post("/no-such-url").json()
 
 
 def test_database_refuses_an_unknown_order_status(db_session, admin):
