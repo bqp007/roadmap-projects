@@ -7,7 +7,8 @@ from fastapi.responses import RedirectResponse
 
 from app.api.deps import DbSession
 from app.core.security import decode_access_token
-from app.models.user import User
+from app.models.user import Role, User
+from app.web.templates import render
 
 COOKIE_NAME = "access_token"
 
@@ -62,3 +63,26 @@ ShopperUser = Annotated[User, Depends(require_shopper)]
 
 async def redirect_to_login(request: Request, exception: LoginRequired) -> RedirectResponse:
     return RedirectResponse(f"/shop/login?next={quote(exception.next_page)}", status_code=303)
+
+
+class AdminRequired(Exception):
+    """Raised for a logged-in customer on an admin page. Answered with a 403 page."""
+
+    def __init__(self, user: User) -> None:
+        super().__init__(user.email)
+        self.user = user
+
+
+def require_page_admin(user: ShopperUser) -> User:
+    # ShopperUser first: a visitor is sent to the login page, a customer gets the 403.
+    if user.role != Role.ADMIN:
+        raise AdminRequired(user)
+
+    return user
+
+
+AdminPageUser = Annotated[User, Depends(require_page_admin)]
+
+
+async def show_forbidden(request: Request, exception: AdminRequired):
+    return render(request, "forbidden.html", exception.user, status_code=403)

@@ -35,5 +35,6 @@
     </header>
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     {% block content %}{% endblock %}
+    {% if user.role == "admin" %}<a href="/shop/admin/orders">Admin</a>{% endif %}
 </body>
 </html>

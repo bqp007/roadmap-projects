@@ -363,7 +363,7 @@ Finish each step and check it in Postman (or the auto-generated API docs) before
   *Done when:* paying with the test card marks the order `paid` and empties the cart; an expired session cancels the order and restores stock; replaying the same event changes nothing.
 - [x] **8. Order history and admin orders.** `GET /orders`, `GET /orders/:id`, admin order list and status changes.
   *Done when:* users see only their own orders and the admin can move a paid order to `shipped` but not back to `pending`.
-- [ ] **9. Frontend.** Server-rendered Jinja2 pages served by the same FastAPI app (or a small single-page app): product list and search, product page, cart, checkout redirect, order history, and admin forms that call `/admin/*`.
+- [x] **9. Frontend.** Server-rendered Jinja2 pages served by the same FastAPI app (or a small single-page app): product list and search, product page, cart, checkout redirect, order history, and admin forms that call `/admin/*`.
   *Done when:* a full purchase works end to end in the browser.
 
 ---
@@ -443,3 +443,5 @@ Answer these before or while building; record the answers in the decisions log.
 | 2026-11-27 | Step 8: `GET /orders` and `GET /admin/orders` return `{ data, page, limit, total }` (default 20, max 100), newest first, with items. `/admin/orders` adds `?status=` (unknown value `422`) and shows `user_id` and `stripe_session_id`. Another user's order is a `404`. | Same paging as products; the admin can find the payment in Stripe; nobody can probe order ids. |
 | 2026-11-27 | `PATCH /admin/orders/:id` allows only `paid` → `shipped` (table `ADMIN_TRANSITIONS`); anything else is `409 INVALID_STATUS_TRANSITION` with `{ from, to }`. The row is locked (`SELECT … FOR UPDATE`) during the change. | Cancelling a pending order would leave its Stripe page payable; `refunded` must come from Stripe (open question 4). The lock stops concurrent changes from overwriting each other. |
 | 2026-11-27 | No `shipped_at` column; `updated_at` records the change. | No migration needed; add it when the frontend shows a shipping date. |
+| 2026-11-30 | Step 9b: admin pages under `/shop/admin` (orders with status filter and "Mark shipped"; product list including hidden ones; one form for new and edit). They call the same services as `/admin/*`. A visitor gets a `303` to the login, a customer an HTML `403`. | `/admin/*` is the API; forms cannot send an `Authorization` header; `?next=` already accepts `/shop…`. |
+| 2026-11-30 | The admin types prices in dollars (`19.99`); the page converts them to cents with integer math (at most 2 decimals, 9 whole digits). The edit form sends every field: an empty category or image clears it, an unticked "Shown in the shop" hides the product. | Floats lose cents (`int(19.99 * 100)` is 1998). An unticked checkbox sends nothing, so "missing" must mean "hidden". |

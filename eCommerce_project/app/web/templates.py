@@ -5,7 +5,6 @@ from fastapi.templating import Jinja2Templates
 
 from app.models.user import User
 
-
 # Jinja2Templates turns autoescaping on for .html files: {{ value }} is always shown as text,
 # so a product named "<script>..." cannot run code in a visitor's browser.
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")

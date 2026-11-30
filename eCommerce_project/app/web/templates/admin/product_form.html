@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Admin · {{ "Edit product" if product_id else "New product" }}{% endblock %}
+{% block content %}
+<p><a href="/shop/admin/products">← All products</a></p>
+<h1>{{ "Edit product #%d" % product_id if product_id else "New product" }}</h1>
+<form method="post" action="/shop/admin/products{% if product_id %}/{{ product_id }}{% endif %}">
+  <p><label>Name <input name="name" value="{{ form.name }}" required></label></p>
+  <p><label>Description<br><textarea name="description" rows="4" cols="60">{{ form.description }}</textarea></label></p>
+  <p><label>Price ($) <input name="price" value="{{ form.price }}" placeholder="19.99" required></label></p>
+  <p><label>Stock <input type="number" name="stock" value="{{ form.stock }}" min="0" required></label></p>
+  <p><label>Category
+    <select name="category_id">
+      <option value="">None</option>
+      {% for category in categories %}
+        <option value="{{ category.id }}" {% if category.id | string == form.category_id %}selected{% endif %}>{{ category.name }}</option>
+      {% endfor %}
+    </select>
+  </label></p>
+  <p><label>Image URL <input type="url" name="image_url" value="{{ form.image_url }}"></label></p>
+  <p><label><input type="checkbox" name="is_active" {% if form.is_active %}checked{% endif %}> Shown in the shop</label></p>
+  <button>Save</button>
+</form>
+{% endblock %}
