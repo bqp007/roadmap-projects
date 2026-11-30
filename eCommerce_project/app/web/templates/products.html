@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Products{% endblock %}
+{% block content %}
+<form method="get" action="/shop">
+    <input name="q" value="{{ search.q or '' }}" placeholder="Search products">
+    <select name="category">
+        <option value="">All categories</option>
+        {% for category in categories %}
+        <option value="{{ category.slug }}" {% if category.slug == search.category %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+    </select>
+    <select name="sort">
+    {% for value, label in [("newest", "Newest"), ("price_asc", "Price: low to high"),
+                            ("price_desc", "Price: high to low"), ("name", "Name")] %}
+        <option value="{{ value }}" {% if search.sort == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <button>Search</button>
+</form>
+
+<p>{{ total }} product{{ "" if total == 1 else "s" }}</p>
+<div class="grid">
+    {% for product in products %}
+    <a class="card" href="/shop/products/{{ product.id }}">
+        <strong>{{ product.name }}</strong><br>
+        {{ product.price_cents | money }}
+        {% if product.stock == 0 %}<br><em>Out of stock</em>{% endif %}
+    </a>
+    {% else %}
+        <p>No products match your search.</p>
+    {% endfor %}
+</div>
+
+{% if pages > 1 %}
+    {# Page links keep the search: the same filters, another page number. #}
+    {% set filters = {"q": search.q or "", "category": search.category or "", "sort": search.sort} %}
+    <p>
+    {% if search.page > 1 %}<a href="/shop?{{ dict(filters, page=search.page - 1) | urlencode }}">← Previous</a>{% endif %}
+        Page {{ search.page }} of {{ pages }}
+    {% if search.page < pages %}<a href="/shop?{{ dict(filters, page=search.page + 1) | urlencode }}">Next →</a>{% endif %}
+    </p>
+{% endif %}
+{% endblock %}

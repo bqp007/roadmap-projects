@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }}{% endblock %}
+{% block content %}
+<p><a href="/shop/orders">← All orders</a></p>
+<h1>Order #{{ order.id }}</h1>
+
+{% if from_checkout and order.status == "pending" %}
+    <p class="note">Thank you! We are waiting for the payment confirmation from Stripe. Reload this page in a few seconds.</p>
+{% elif from_checkout and order.status == "paid" %}
+    <p class="note">Thank you! Your payment was received.</p>
+{% endif %}
+
+<p>Status: <strong>{{ order.status }}</strong> · placed {{ order.created_at.strftime("%d %b %Y, %H:%M") }} UTC</p>
+<table>
+    <tr><th>Product</th><th>Price</th><th>Quantity</th><th>Total</th></tr>
+    {% for item in order.items %}
+        <tr>
+            <td>{{ item.product_name }}</td>
+            <td>{{ item.unit_price_cents | money }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>{{ (item.unit_price_cents * item.quantity) | money }}</td>
+        </tr>
+    {% endfor %}
+</table>
+<p><strong>Total: {{ order.total_cents | money }}</strong></p>
+{% endblock %}

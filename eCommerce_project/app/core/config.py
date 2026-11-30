@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 30
     stripe_secret_key: SecretStr
     stripe_webhook_secret: SecretStr
-    client_url: str = "http://localhost:8000"
+    client_url: str = "http://localhost:8000/shop"
 
 
 settings = Settings()
