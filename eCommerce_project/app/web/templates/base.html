@@ -26,6 +26,7 @@
         {% if user %}
             <a href="/shop/cart">Cart</a>
             <a href="/shop/orders">Orders</a>
+            {% if user.role == "admin" %}<a href="/shop/admin/orders">Admin</a>{% endif %}
             <span>{{ user.email }}</span>
             <form class="inline" method="post" action="/shop/logout"><button>Log out</button></form>
         {% else %}
@@ -35,6 +36,5 @@
     </header>
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
     {% block content %}{% endblock %}
-    {% if user.role == "admin" %}<a href="/shop/admin/orders">Admin</a>{% endif %}
 </body>
 </html>

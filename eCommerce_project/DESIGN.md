@@ -320,7 +320,7 @@ Enforce these transitions in the order service and reject any other change.
 
 ### Local testing
 
-- Install the Stripe CLI and run `stripe listen --forward-to localhost:<port>/webhooks/stripe`. It prints the webhook signing secret to put in `STRIPE_WEBHOOK_SECRET`.
+- Install the Stripe CLI and run `stripe listen --events checkout.session.completed,checkout.session.expired --forward-to localhost:<port>/webhooks/stripe` (the current CLI requires `--events`). It prints the webhook signing secret to put in `STRIPE_WEBHOOK_SECRET`.
 - Test card: `4242 4242 4242 4242`, any future expiry date, any CVC.
 - `stripe trigger checkout.session.completed` sends a test event.
 
