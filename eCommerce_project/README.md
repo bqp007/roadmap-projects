@@ -12,8 +12,25 @@ It runs as one FastAPI service: a JSON API for clients, plus HTML pages under `/
 
 ---
 
+## Screenshots
+
+**Shop**: search, category filter, sort; out-of-stock items are marked.
+
+![The shop page with six products](docs/screenshots/shop.png)
+
+**Cart**: live prices, quantity changes, subtotal, checkout through Stripe.
+
+![The cart with two products and a subtotal](docs/screenshots/cart.png)
+
+**Admin orders**: every customer's orders, a status filter, and "Mark shipped" on paid orders only.
+
+![The admin order list with pending, paid, cancelled and shipped orders](docs/screenshots/admin-orders.png)
+
+---
+
 ## Contents
 
+- [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [How I built it](#how-i-built-it)
 - [What I learned](#what-i-learned)
