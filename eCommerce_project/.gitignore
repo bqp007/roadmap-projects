@@ -20,3 +20,5 @@ coverage/
 
 # Logs
 *.log
+# Local screenshots (not committed)
+docs/screenshots/
