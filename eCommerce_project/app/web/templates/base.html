@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"> 
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Shop{% endblock %} </title>
+    <style> 
+        body { font-family: system-ui, sans-serif; max-width: 960px; margin: 0 auto; padding: 0 1rem 3rem; color: #222; }
+        header { display: flex; gap: 1rem; align-items: center; padding: 1rem 0; border-bottom: 1px solid #ddd; margin-bottom: 1.5rem; }
+        header .grow { flex: 1; }
+        a { color: #0b5cad; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+        .card { display: block; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; text-decoration: none; color: inherit; }
+        .error { background: #fde8e8; border: 1px solid #f5b5b5; padding: .75rem 1rem; border-radius: 6px; }
+        .note { background: #eef5fd; border: 1px solid #b9d4f2; padding: .75rem 1rem; border-radius: 6px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #eee; }
+        form.inline { display: inline; }
+        input[type=number] { width: 4rem; }
+    </style>
+</head>
+<body>
+    <header>
+        <a href="/shop"><strong>Shop</strong></a>
+        <span class="grow"></span>
+        {% if user %}
+            <a href="/shop/cart">Cart</a>
+            <a href="/shop/orders">Orders</a>
+            {% if user.role == "admin" %}<a href="/shop/admin/orders">Admin</a>{% endif %}
+            <span>{{ user.email }}</span>
+            <form class="inline" method="post" action="/shop/logout"><button>Log out</button></form>
+        {% else %}
+            <a href="/shop/login">Log in</a>
+            <a href="/shop/register">Register</a>
+        {% endif %}
+    </header>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+</body>
+</html>

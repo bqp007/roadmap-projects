@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:17                 # pinned major version
+    container_name: ecom-db
+    restart: unless-stopped            # comes back up when Docker starts
+    environment:                       # values come from .env (Compose reads it automatically)
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5432:5432"          # only reachable from this machine
+    volumes:
+      - pgdata:/var/lib/postgresql/data   # named volume: data survives container removal
+    healthcheck:                       # lets you see when the DB is actually ready
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

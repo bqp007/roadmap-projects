@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<h1>Your orders</h1>
+{% for order in orders %}
+    <a class="card" href="/shop/orders/{{ order.id }}">
+        <strong>Order #{{ order.id }}</strong>
+        · {{ order.created_at.strftime("%d %b %Y") }} · {{ order.status }} · {{ order.total_cents | money }}<br>
+        <small>{% for item in order.items %}{{ item.quantity }} × {{ item.product_name }}{% if not loop.last %}, {% endif %}{% endfor %}</small>
+    </a>
+{% else %}
+    <p>No orders yet.</p>
+{% endfor %}
+
+{% if pages > 1 %}
+    <p>
+        {% if page > 1 %}<a href="/shop/orders?page={{ page - 1 }}">← Newer</a>{% endif %}
+        Page {{ page }} of {{ pages }}
+        {% if page < pages %}<a href="/shop/orders?page={{ page + 1 }}">Older →</a>{% endif %}
+    </p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Admin · Products{% endblock %}
+{% block content %}
+<p><a href="/shop/admin/orders">Orders</a> · <strong>Products</strong></p>
+<p><a href="/shop/admin/products/new">+ New product</a></p>
+<table>
+  <tr><th>#</th><th>Name</th><th>Price</th><th>Stock</th><th>Shown</th><th></th></tr>
+  {% for product in products %}
+    <tr>
+      <td>{{ product.id }}</td>
+      <td>{{ product.name }}</td>
+      <td>{{ product.price_cents | money }}</td>
+      <td>{{ product.stock }}</td>
+      <td>{{ "Yes" if product.is_active else "Hidden" }}</td>
+      <td><a href="/shop/admin/products/{{ product.id }}">Edit</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No products yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Admin · Orders{% endblock %}
+{% block content %}
+<p><strong>Orders</strong> · <a href="/shop/admin/products">Products</a></p>
+<form method="get" action="/shop/admin/orders">
+  <select name="status">
+    <option value="">All statuses</option>
+    {% for status in statuses %}
+      <option value="{{ status }}" {% if status == search.status %}selected{% endif %}>{{ status }}</option>
+    {% endfor %}
+  </select>
+  <button>Filter</button>
+</form>
+
+<table>
+  <tr><th>Order</th><th>Customer</th><th>Placed</th><th>Items</th><th>Total</th><th>Status</th></tr>
+  {% for order in orders %}
+    <tr>
+      <td>Order #{{ order.id }}</td>
+      <td>#{{ order.user_id }}</td>
+      <td>{{ order.created_at.strftime("%d %b %Y, %H:%M") }}</td>
+      <td>{% for item in order.items %}{{ item.quantity }} × {{ item.product_name }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td>{{ order.total_cents | money }}</td>
+      <td>
+        {{ order.status }}
+        {% if order.status == "paid" %}
+          <form class="inline" method="post" action="/shop/admin/orders/{{ order.id }}/ship">
+            <button>Mark shipped</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No orders.</td></tr>
+  {% endfor %}
+</table>
+
+{% if pages > 1 %}
+  {% set status = search.status or "" %}
+  <p>
+    {% if search.page > 1 %}<a href="/shop/admin/orders?{{ {"status": status, "page": search.page - 1} | urlencode }}">← Newer</a>{% endif %}
+    Page {{ search.page }} of {{ pages }}
+    {% if search.page < pages %}<a href="/shop/admin/orders?{{ {"status": status, "page": search.page + 1} | urlencode }}">Older →</a>{% endif %}
+  </p>
+{% endif %}
+{% endblock %}

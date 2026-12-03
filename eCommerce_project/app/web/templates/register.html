@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<h1>Register</h1>
+<form method="post" action="/shop/register">
+    <p><label>Email <input type="email" name="email" value="{{ email or '' }}" required></label></p>
+    <p><label>Password <input type="password" name="password" minlength="8" required></label> <small>8 characters or more</small></p>
+    <button>Create account</button>
+</form>
+<p>Already registered? <a href="/shop/login">Log in</a></p>
+{% endblock %}
