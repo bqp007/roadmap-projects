@@ -1,0 +1,12 @@
+line-length = 120
+target-version = "py39"
+# Each project folder holds its own modules.
+src = ["*"]
+
+[lint]
+# E, W: style errors and warnings. F: likely bugs. I: import order.
+select = ["E", "F", "I", "W"]
+
+[lint.isort]
+# Python 3.9 has a standard-library module called "formatter"; this one is ours.
+known-first-party = ["formatter"]

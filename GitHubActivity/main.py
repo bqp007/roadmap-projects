@@ -13,11 +13,11 @@ def parse_username(args: list) -> str:
     """
     if len(args) != 1:
         raise ValueError("Expected exactly one username. usage: github-activity <username>")
-    
+
     username = args[0]
-    
+
     is_valid = GITHUB_USERNAME_RE.fullmatch(username) is not None
-    
+
     if is_valid:
         return username
     else:
@@ -30,21 +30,21 @@ def main(argv: list) -> int:
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
-    
+
     print(f"Fetching activity for {username}...", file=sys.stderr)
     try:
         events = fetch_events(username)
         if not events:
             print(f"No recent public activity for {username}.")
             return 0
-        
+
     except GitHubError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
-    
+
     for event in events:
         print(f"- {describe(event)}")
-    
+
     return 0
 
 
