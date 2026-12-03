@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets (e.g. a GITHUB_TOKEN later)
+.env
+
+# Local sample data
+sample_events.json
+sample_api_response.txt
+
+# Editor, OS and tools
+.claude/
+.vscode/
+.DS_Store
