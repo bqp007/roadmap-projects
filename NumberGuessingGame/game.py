@@ -30,13 +30,17 @@ class NumberGuessingGame:
         for attempt in range(1, chances + 1):
             guess = self.read_guess()
             if guess == self.target_number:
-                print(f"Congratulations! You guessed the correct number in "
-                    f"{attempt} attempt{'s' if attempt != 1 else ''}.")
+                print(
+                    f"Congratulations! You guessed the correct number in "
+                    f"{attempt} attempt{'s' if attempt != 1 else ''}."
+                )
                 return
 
             direction = "greater" if guess < self.target_number else "less"
             chances_left = chances - attempt
-            print(f"Incorrect! The number is {direction} than {guess}. "
-                f"{chances_left} chance{'s' if chances_left != 1 else ''} left.")
+            print(
+                f"Incorrect! The number is {direction} than {guess}. "
+                f"{chances_left} chance{'s' if chances_left != 1 else ''} left."
+            )
 
         print(f"Game over! The number was {self.target_number}.")
