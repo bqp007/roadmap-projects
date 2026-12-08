@@ -16,3 +16,5 @@ sample_api_response.txt
 .claude/
 .vscode/
 .DS_Store
+
+blogs.json
